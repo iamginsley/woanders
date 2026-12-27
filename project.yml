@@ -1,0 +1,82 @@
+name: Woanders
+options:
+  bundleIdPrefix: com.iamginsley
+  deploymentTarget:
+    macOS: "26.0"
+  developmentLanguage: de
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    DEVELOPMENT_TEAM: 2567P974L9
+    CODE_SIGN_STYLE: Automatic
+
+packages:
+  Woanders:
+    path: .
+
+targets:
+  Woanders:
+    type: application
+    platform: macOS
+    sources:
+      - path: Woanders
+    dependencies:
+      - package: Woanders
+        product: WoandersCore
+    entitlements:
+      path: Woanders/Resources/Woanders.entitlements
+      properties:
+        # No sandbox: the app launches xcrun devicectl, which the sandbox does not allow.
+        com.apple.security.app-sandbox: false
+        # Hardened runtime: this Mac's location, shown as the actual location.
+        com.apple.security.personal-information.location: true
+    info:
+      path: Woanders/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: Woanders
+        CFBundleDevelopmentRegion: de
+        CFBundleLocalizations: [de]
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSApplicationCategoryType: public.app-category.utilities
+        NSLocationUsageDescription: Damit die Karte zeigt, wo dieser Mac wirklich ist.
+        NSHumanReadableCopyright: "© 2026 Dominik Gintsberger"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.iamginsley.woanders
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        ENABLE_HARDENED_RUNTIME: YES
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
+
+  WoandersTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: WoandersTests
+    dependencies:
+      - target: Woanders
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Woanders.app/Contents/MacOS/Woanders"
+
+schemes:
+  Woanders:
+    build:
+      targets:
+        Woanders: all
+        WoandersTests: [test]
+    test:
+      targets:
+        - WoandersTests
+    run:
+      config: Debug
