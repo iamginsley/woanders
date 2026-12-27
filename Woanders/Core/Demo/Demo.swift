@@ -5,13 +5,21 @@ import WoandersCore
 /// Sample data for screenshots and tests, never touches a real iPhone.
 ///
 /// Launch flags: `-WoandersDemo`, plus `-WoandersActive`, `-WoandersDisconnected`
-/// `-WoandersNoLocation` or `-WoandersQuery "Text"`.
+/// `-WoandersNoLocation`, `-WoandersTrip` (planned), `-WoandersDrive` (running) or `-WoandersQuery "Text"`.
 @MainActor
 enum Demo {
     static func has(_ flag: String) -> Bool { ProcessInfo.processInfo.arguments.contains(flag) }
     static var isEnabled: Bool { has("-WoandersDemo") }
 
     private(set) static var cable: DemoCable?
+
+    /// Never reads or changes the real settings.
+    static func freshSettings() -> UserDefaults {
+        let name = "com.iamginsley.woanders.demo"
+        let settings = UserDefaults(suiteName: name)!
+        settings.removePersistentDomain(forName: name)
+        return settings
+    }
 
     static func viewModel() -> MapViewModel {
         func place(_ name: String, _ detail: String, _ latitude: Double, _ longitude: Double) -> Place {
@@ -31,10 +39,23 @@ enum Demo {
         }
         let cable = DemoCable(isAttached: !has("-WoandersDisconnected"))
         self.cable = cable
-        let model = MapViewModel(devices: DemoDeviceService(), cable: cable, places: repository)
+        let model = MapViewModel(devices: DemoDeviceService(), cable: cable, places: repository,
+                                 settings: Demo.freshSettings())
         model.select(center)
         if !has("-WoandersNoLocation") { model.macLocation.simulate(Coordinate(latitude: 47.4530, longitude: 12.4080)!) }
         model.query = UserDefaults.standard.string(forKey: "WoandersQuery") ?? ""
+        if has("-WoandersTrip") || has("-WoandersDrive") {
+            repository.active = ActiveSimulation(place: center, deviceID: DemoDeviceService.device.id)
+            model.select(place("Hahnenkammbahn", "6370 Kitzbühel, Österreich", 47.44270, 12.38800))
+            model.planTrip()
+            model.changeTrip { $0.addStop(lake) }
+            if has("-WoandersDrive") {
+                Task {
+                    while !model.canStartTrip { try? await Task.sleep(for: .milliseconds(200)) }
+                    await model.startTrip()
+                }
+            }
+        }
         return model
     }
 }

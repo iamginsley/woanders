@@ -1,35 +1,52 @@
 import SwiftUI
 import WoandersCore
 
-/// The heart of the app: the selected place and the switch between here and elsewhere.
+/// The heart of the app: the selected place, and the buttons to set and reset the location.
 struct ControlPanel: View {
     let model: MapViewModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(spacing: 24) {
-                place.frame(maxWidth: .infinity, alignment: .leading)
-                if case .otherActive = model.panelState {
-                    Button("Dorthin wechseln") { Task { await model.setLocation() } }
-                        .buttonStyle(ChipButtonStyle(isProminent: true))
-                        .disabled(!model.canSetLocation)
+        Group {
+            if let trip = model.trip {
+                if trip.phase == .planning {
+                    TripPlanner(model: model, trip: trip)
+                } else {
+                    TripProgress(model: model, trip: trip)
                 }
-                LocationSwitch(model: model)
+            } else {
+                placePanel
             }
-            PlacesBar(model: model)
         }
         .padding(24)
         .panel(radius: Theme.panelRadius)
     }
 
+    private var placePanel: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 24) {
+                place.frame(maxWidth: .infinity, alignment: .leading)
+                if model.canPlanTrip {
+                    Button("Hinfahren …") { model.planTrip() }
+                        .buttonStyle(ChipButtonStyle())
+                        .help("Plant eine Fahrt auf echten Straßen")
+                }
+                HStack(spacing: 10) {
+                    ResetButton(model: model)
+                    SetButton(model: model)
+                }
+            }
+            PlacesBar(model: model)
+        }
+    }
+
     private var place: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(caption).fontWeight(.semibold).foregroundStyle(.inkSecondary)
+            HStack(spacing: 7) {
+                if model.panelState == .active { Circle().fill(.simulated).frame(width: 9, height: 9) }
+                Text(caption).fontWeight(.semibold).foregroundStyle(.inkSecondary)
+            }
             HStack(spacing: 6) {
-                Text(model.selection?.name ?? "Wohin soll dein iPhone?")
-                    .font(.system(size: 34, weight: .heavy, design: .rounded))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.55)
+                PanelTitle(model.selection?.name ?? "Wohin soll dein iPhone?")
                 if let selection = model.selection {
                     let isFavorite = model.places.isFavorite(selection)
                     Button(isFavorite ? "Aus Favoriten entfernen" : "Zu Favoriten hinzufügen",
@@ -51,7 +68,8 @@ struct ControlPanel: View {
     }
 
     private var caption: String {
-        switch model.panelState {
+        if model.wasJustReset { return "Zurückgesetzt. Dein iPhone nutzt wieder den echten Standort" }
+        return switch model.panelState {
         case .nothingSelected: "Such oben einen Ort oder klick auf die Karte"
         case .selected: "Ausgewählt, noch nicht aktiv"
         case .active: "Dein iPhone ist jetzt in"
@@ -61,57 +79,44 @@ struct ControlPanel: View {
     }
 }
 
-/// Two positions, "Hier" and "Woanders". Neither is on while the state is unknown.
-private struct LocationSwitch: View {
+/// Puts the iPhone at the selected place. Says so once it is there.
+private struct SetButton: View {
     let model: MapViewModel
-    @Namespace private var namespace
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 4) {
-            half("Hier", .here, hint: "Beendet die Simulation", isEnabled: model.canReset) {
-                await model.resetLocation()
-            }
-            half("Woanders", .elsewhere, hint: "Setzt dein iPhone an den ausgewählten Ort",
-                 isEnabled: model.canSetLocation || model.canReset && model.switchSide == .elsewhere) {
-                await model.setLocation()
-            }
+        Button { Task { await model.setLocation() } } label: {
+            CommandLabel(title: model.isSelectionActive ? "Gesetzt" : "Setzen",
+                         symbol: model.isSelectionActive ? "checkmark" : "mappin.and.ellipse",
+                         isRunning: model.pendingCommand == .set)
         }
-        .padding(4)
-        .background(.control, in: .rect(cornerRadius: 20))
-        .frame(width: 320)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: model.switchSide)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Standort des iPhones")
+        .buttonStyle(LargeButtonStyle(fill: .ink, text: .surface))
+        .disabled(!model.canSetLocation)
+        .help("Setzt dein iPhone an den ausgewählten Ort")
     }
+}
 
-    private func half(_ title: String, _ side: SwitchSide, hint: String, isEnabled: Bool,
-                      action: @escaping () async -> Void) -> some View {
-        let isOn = model.switchSide == side
-        return Button {
-            guard !isOn else { return }
-            Task { await action() }
-        } label: {
-            ZStack {
-                Text(title).opacity(model.pendingSide == side ? 0 : 1)
-                if model.pendingSide == side { ProgressView().controlSize(.small) }
-            }
-            .font(.title3.weight(.bold))
-            .foregroundStyle(isOn && side == .elsewhere ? .onSimulated : isOn ? .ink : .inkSecondary)
-            .frame(maxWidth: .infinity, minHeight: 56)
-            .background {
-                if isOn {
-                    RoundedRectangle(cornerRadius: 16)
-                        .fill(side == .elsewhere ? .simulated : .controlSelected)
-                        .matchedGeometryEffect(id: "knob", in: namespace)
-                }
-            }
-            .contentShape(.rect(cornerRadius: 16))
+/// Sends the reset every time, even if the app believes the iPhone is at its actual location already.
+struct ResetButton: View {
+    let model: MapViewModel
+
+    var body: some View {
+        Button { Task { await model.resetLocation() } } label: {
+            CommandLabel(title: "Zurücksetzen", symbol: "arrow.counterclockwise", isRunning: model.pendingCommand == .reset)
         }
-        .buttonStyle(.plain)
-        .disabled(!isEnabled)
-        .help(hint)
-        .accessibilityHint(hint)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .buttonStyle(LargeButtonStyle(fill: .reset, text: .white))
+        .disabled(!model.canReset)
+        .help("Beendet jede Simulation, dein iPhone nutzt wieder den echten Standort")
+    }
+}
+
+private struct CommandLabel: View {
+    let title: String
+    let symbol: String
+    let isRunning: Bool
+
+    var body: some View {
+        Label(title, systemImage: symbol)
+            .opacity(isRunning ? 0 : 1)
+            .overlay { if isRunning { ProgressView().controlSize(.small) } }
     }
 }

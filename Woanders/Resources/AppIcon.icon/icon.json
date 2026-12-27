@@ -1,0 +1,90 @@
+{
+  "fill": {
+    "linear-gradient": [
+      "srgb:0.27059,0.28235,0.31373,1.00000",
+      "srgb:0.10588,0.11373,0.12941,1.00000"
+    ]
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "Place.svg",
+          "name": "Place",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "srgb:1.00000,0.62353,0.03922,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:1.00000,0.62353,0.03922,1.00000"
+              }
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "layers": [
+        {
+          "image-name": "Ring.svg",
+          "name": "Ring",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "srgb:0.95686,0.95686,0.96471,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.95686,0.95686,0.96471,1.00000"
+              }
+            }
+          ]
+        },
+        {
+          "image-name": "Arc.svg",
+          "name": "Arc",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "srgb:0.95686,0.95686,0.96471,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.95686,0.95686,0.96471,1.00000"
+              }
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.4
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "macOS"
+    ]
+  }
+}

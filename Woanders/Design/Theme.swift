@@ -68,3 +68,25 @@ struct IconButtonStyle: ButtonStyle {
             .onHover { isHovered = $0 }
     }
 }
+
+/// The two main commands of the control panel.
+struct LargeButtonStyle: ButtonStyle {
+    let fill: Color
+    let text: Color
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var isHovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.title3.weight(.bold))
+            .foregroundStyle(text)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 20)
+            .frame(minHeight: 52)
+            .background(fill.opacity(isHovered && isEnabled ? 0.88 : 1), in: .rect(cornerRadius: 16))
+            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
+            .contentShape(.rect(cornerRadius: 16))
+            .onHover { isHovered = $0 }
+    }
+}

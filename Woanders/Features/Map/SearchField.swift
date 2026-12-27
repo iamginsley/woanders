@@ -11,7 +11,7 @@ struct SearchField: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.inkSecondary).accessibilityHidden(true)
-                TextField("Wohin?", text: $model.query)
+                TextField(placeholder, text: $model.query)
                     .textFieldStyle(.plain)
                     .font(.title3)
                     .focused($isFocused)
@@ -36,6 +36,9 @@ struct SearchField: View {
             }
         }
         .panel(radius: Theme.fieldRadius)
+        // A running trip has a fixed route.
+        .disabled(model.isTripUnderway)
+        .opacity(model.isTripUnderway ? 0.6 : 1)
         .onChange(of: model.query) { highlighted = 0 }
         .onChange(of: model.isSearchFocused) { _, wanted in
             if wanted {
@@ -43,6 +46,11 @@ struct SearchField: View {
                 model.isSearchFocused = false
             }
         }
+    }
+
+    private var placeholder: String {
+        if model.isTripUnderway { return "Fahrt läuft" }
+        return model.trip == nil ? "Wohin?" : "Zwischenstopp suchen"
     }
 
     private var suggestions: [SearchSuggestion] { Array(model.search.suggestions.prefix(6)) }

@@ -4,9 +4,9 @@ Mac-App, die den Standort eines iPhones ändert: per Adresse, Klick auf die Kart
 
 ## Stand
 
-Kartenfenster mit Apple Karten, Adresssuche, Klick auf die Karte, Favoriten und Verlauf. Verbindung bisher nur über USB. WLAN und Fahrten fehlen noch.
+Kartenfenster mit Apple Karten, Adresssuche, Klick auf die Karte, Favoriten und Verlauf. Verbindung über USB oder WLAN, simulierte Fahrten auf echten Straßen.
 
-Am 27.12.2026 mit einem iPhone 17 Pro (iOS 27.2.1) und Xcode 27.3 geprüft: Setzen, Zurücksetzen, An- und Abstecken des Kabels.
+Am 27.12.2026 mit einem iPhone 17 Pro (iOS 27.2.1) und Xcode 27.3 geprüft: Setzen, Zurücksetzen, An- und Abstecken des Kabels, kurze Fahrt mit Pause (USB) sowie Setzen und Zurücksetzen über WLAN.
 
 ## Starten
 
@@ -15,7 +15,7 @@ xcodegen generate
 open Woanders.xcodeproj
 ```
 
-Mit Beispieldaten, ohne echtes iPhone (nur Debug): Startargument `-WoandersDemo`, dazu wahlweise `-WoandersActive`, `-WoandersDisconnected`, `-WoandersNoLocation` oder `-WoandersQuery "Text"`. Im Menü „Standort“ lässt sich dann ein Kabel simulieren.
+Mit Beispieldaten, ohne echtes iPhone (nur Debug): Startargument `-WoandersDemo`, dazu wahlweise `-WoandersActive`, `-WoandersDisconnected`, `-WoandersNoLocation`, `-WoandersTrip`, `-WoandersDrive` oder `-WoandersQuery "Text"`. Im Menü „Standort“ lässt sich dann ein Kabel simulieren.
 
 Kommandozeile:
 
@@ -43,9 +43,17 @@ Der Standort wird über Apples `xcrun devicectl device simulate location` gesetz
 
 Ob ein iPhone verbunden ist, prüft die App über das USB-Register des Systems (sofort) und alle zwei Sekunden über `devicectl`. Das iPhone lässt sich nicht fragen, ob es noch simuliert. Nach einer Unterbrechung oder einem Neustart der App gilt die Simulation deshalb als „nicht bestätigt“.
 
+## Verbindung
+
+USB oder WLAN, umschaltbar über die Anzeige oben rechts oder im Menü „Standort“. Für WLAN müssen Mac und iPhone im selben Netz sein und einmal per Kabel verbunden gewesen sein. Steckt das Kabel, nutzt der Mac immer USB.
+
+## Fahrten
+
+Strecken kommen von Apple Karten (Auto, Rad, zu Fuß), Zwischenstopps haben eine einstellbare Aufenthaltsdauer. Die App schickt jede Sekunde eine Position (`Drive` in `WoandersCore` rechnet, `MapViewModel+Trip` sendet), deshalb wirken Pause und Tempo sofort. Der Mac muss dafür laufen und bleibt während der Fahrt wach. Reißt die Verbindung ab, hält die Fahrt an und lässt sich fortsetzen.
+
 ## Design
 
-Eigener Stil statt Apples Kartenoptik: fast graue Karte, deckende Flächen in Weiß und Graphit, große gerundete Ortsnamen. Orange heißt immer und nur „simuliert“. Kern ist das Bedienfeld mit dem Schalter „Hier | Woanders“, ein gepunkteter Bogen zeigt den Abstand zum echten Ort. Farben liegen im Asset-Katalog, Bausteine in `Woanders/Design/Theme.swift`.
+Eigener Stil statt Apples Kartenoptik: fast graue Karte, deckende Flächen in Weiß und Graphit, große gerundete Ortsnamen. Orange heißt immer und nur „simuliert“. Kern ist das Bedienfeld mit „Setzen“ und dem roten „Zurücksetzen“, ein gepunkteter Bogen zeigt den Abstand zum echten Ort. Das App-Icon (`Woanders/Resources/AppIcon.icon`, bearbeitbar mit Icon Composer) zeigt denselben Bogen. Farben liegen im Asset-Katalog, Bausteine in `Woanders/Design/Theme.swift`.
 
 ## Aufbau
 

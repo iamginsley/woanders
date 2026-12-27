@@ -83,3 +83,46 @@ func recognizesCommonFailures(_ text: String, _ expected: SimulatorError) {
     #expect(devices[1].transport == nil)
     #expect(!devices[1].isDeveloperModeEnabled)
 }
+
+private func line() throws -> RoutePath {
+    // Three points going north, about 1112 m each.
+    try #require(RoutePath((0..<3).map { Coordinate(latitude: 47 + Double($0) * 0.01, longitude: 12)! }))
+}
+
+@Test func routePathFindsPositions() throws {
+    let path = try line()
+    #expect(abs(path.length - 2_224) < 2)
+    #expect(path.coordinate(at: -5).latitude == 47 && path.coordinate(at: 9_999).latitude == 47.02)
+    #expect(abs(path.coordinate(at: path.length * 0.75).latitude - 47.015) < 0.00001)
+    let point = Coordinate(latitude: 1, longitude: 1)!
+    #expect(RoutePath([]) == nil && RoutePath([point, point])?.length == 0)
+}
+
+@Test func driveWaitsAtStopsAndArrives() throws {
+    let path = try line()
+    var drive = Drive(path: path, stops: [.init(distance: path.length / 2, pause: 60)], speed: path.length / 200)
+    #expect(abs(drive.remainingTime - 260) < 0.001)
+    drive.advance(by: 90)
+    #expect(drive.waiting == 0 && drive.reachedStops == 0)
+    // 10 s driving, then 20 s of the stop.
+    drive.advance(by: 30)
+    #expect(abs(drive.waiting - 40) < 0.001 && abs(drive.travelled - path.length / 2) < 0.001)
+    drive.skipWaiting()
+    drive.speed *= 2
+    #expect(abs(drive.remainingTime - 50) < 0.001)
+    drive.advance(by: 49)
+    #expect(!drive.isFinished)
+    drive.advance(by: 100)
+    #expect(drive.isFinished && drive.position.latitude == 47.02 && drive.remainingTime == 0)
+}
+
+@Test func driveStopsAtTheVeryStartAndEnd() throws {
+    let path = try line()
+    var drive = Drive(path: path, stops: [.init(distance: 0, pause: 5), .init(distance: path.length, pause: 5)], speed: 1_000)
+    drive.advance(by: 4)
+    #expect(drive.travelled == 0)
+    drive.advance(by: 5)
+    #expect(drive.travelled == path.length && !drive.isFinished)
+    drive.advance(by: 5)
+    #expect(drive.isFinished)
+}

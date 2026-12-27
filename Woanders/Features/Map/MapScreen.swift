@@ -47,7 +47,7 @@ private struct TopBar: View {
                     .padding(4)
                     .panel(radius: Theme.fieldRadius)
                     .help("Zeigt, wo dieser Mac und damit dein iPhone wirklich ist")
-                ConnectionChip(status: model.deviceStatus)
+                ConnectionChip(model: model)
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         }

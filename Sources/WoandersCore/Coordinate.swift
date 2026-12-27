@@ -19,4 +19,12 @@ public struct Coordinate: Hashable, Codable, Sendable {
         }
         self.init(latitude: latitude, longitude: longitude)
     }
+
+    /// Meters along the surface of the earth.
+    public func distance(to other: Coordinate) -> Double {
+        let radians = Double.pi / 180
+        let a = sin((other.latitude - latitude) * radians / 2), b = sin((other.longitude - longitude) * radians / 2)
+        let h = a * a + cos(latitude * radians) * cos(other.latitude * radians) * b * b
+        return 2 * 6_371_008.8 * asin(min(1, h.squareRoot()))
+    }
 }

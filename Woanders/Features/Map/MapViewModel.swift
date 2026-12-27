@@ -3,8 +3,8 @@ import Observation
 import SwiftUI
 import WoandersCore
 
-enum SwitchSide: Equatable {
-    case here, elsewhere
+enum LocationCommand: Equatable {
+    case set, reset
 }
 
 /// What the control panel has to say about the selected place.
@@ -41,17 +41,42 @@ final class MapViewModel {
 
     private(set) var selection: Place?
     private(set) var deviceStatus = DeviceStatus.searching
-    /// The side of the switch a running command is heading for.
-    private(set) var pendingSide: SwitchSide?
-    var isWorking: Bool { pendingSide != nil }
+    private(set) var connectionMode: ConnectionMode
+    private(set) var availableDevices: [Device] = []
+    /// The command running right now, its button shows the progress.
+    private(set) var pendingCommand: LocationCommand?
+    var isWorking: Bool { pendingCommand != nil }
     var error: UserMessage?
 
-    @ObservationIgnored private let devices: any DeviceService
+    /// The iPhone was just reset and nothing happened since.
+    private(set) var wasJustReset = false
+
+    /// Planned or running trip.
+    var trip: Trip?
+    @ObservationIgnored var driveTask: Task<Void, Never>?
+    @ObservationIgnored var lastSent: Coordinate?
+    @ObservationIgnored var failedPositions = 0
+    @ObservationIgnored var positionsSinceRecord = 0
+    /// Tests move trips themselves.
+    @ObservationIgnored var sendsPositionsByClock = true
+
+    @ObservationIgnored let devices: any DeviceService
+    @ObservationIgnored let routes: any RouteService
     @ObservationIgnored private let cable: any CableMonitor
     @ObservationIgnored private var attachedSince: Date?
+    @ObservationIgnored private var waitingSince: Date? = .now
     @ObservationIgnored private var failedChecks = 0
+    @ObservationIgnored private var missedChecks = 0
+    @ObservationIgnored private var preferredDeviceID: String?
+    @ObservationIgnored private let settings: UserDefaults
+    private static let modeKey = "connectionMode", deviceKey = "preferredDevice"
 
-    init(devices: any DeviceService, cable: any CableMonitor, places: PlaceRepository) {
+    init(devices: any DeviceService, cable: any CableMonitor, places: PlaceRepository,
+         routes: any RouteService = AppleRouteService(), settings: UserDefaults = .standard) {
+        self.routes = routes
+        self.settings = settings
+        connectionMode = settings.string(forKey: Self.modeKey).flatMap(ConnectionMode.init) ?? .usb
+        preferredDeviceID = settings.string(forKey: Self.deviceKey)
         self.devices = devices
         self.cable = cable
         self.places = places
@@ -93,19 +118,38 @@ final class MapViewModel {
     // MARK: Selection
 
     func select(_ place: Place) {
+        if trip != nil { return addToTrip(place) }
+        wasJustReset = false
         selection = place
         query = ""
         error = nil
         camera = .region(Self.region(around: place.coordinate))
     }
 
+    /// While a trip is planned, every chosen place becomes a stop on the way.
+    private func addToTrip(_ place: Place) {
+        query = ""
+        // A place from the history may be chosen twice, stops need their own identity.
+        changeTrip { $0.addStop(Place(id: trip?.stops.contains { $0.id == place.id } == true ? UUID() : place.id,
+                                      name: place.name, detail: place.detail, coordinate: place.coordinate)) }
+    }
+
     /// Selects a point at once and fills in its address when Apple Maps answers.
     func selectPoint(_ coordinate: Coordinate, movesCamera: Bool = false) async {
         let point = Place(name: "Punkt auf der Karte", detail: "", coordinate: coordinate)
+        if let trip {
+            guard trip.phase == .planning else { return }
+            addToTrip(point)
+            if let address = await search.address(at: coordinate) {
+                trip.updateStop(point.id, name: address.name, detail: address.detail)
+            }
+            return
+        }
         if movesCamera {
             select(point)
         } else {
             selection = point
+            wasJustReset = false
             query = ""
             error = nil
         }
@@ -147,14 +191,8 @@ final class MapViewModel {
         return isSelectionActive ? .active : .otherActive(name: active.place.name)
     }
 
-    /// nil while it is unknown where the iPhone is.
-    var switchSide: SwitchSide? {
-        guard let active = places.active else { return .here }
-        return active.isUnconfirmed ? nil : .elsewhere
-    }
-
     var canSetLocation: Bool {
-        selection != nil && deviceStatus.readyDevice != nil && !isWorking && !isSelectionActive
+        selection != nil && trip == nil && deviceStatus.readyDevice != nil && !isWorking && !isSelectionActive
     }
 
     var canReset: Bool { deviceStatus.readyDevice != nil && !isWorking }
@@ -179,22 +217,41 @@ final class MapViewModel {
 
     func refreshDevices() async {
         // A pulled cable shows immediately, without waiting for devicectl.
-        if !updateCable(), deviceStatus.readyDevice != nil || deviceStatus == .connecting {
-            apply(.notConnected(reachableByWiFi: false))
+        if !updateCable() {
+            if connectionMode == .usb, deviceStatus.readyDevice != nil || deviceStatus == .connecting {
+                apply(.notConnected(reachableByWiFi: false))
+            } else if deviceStatus.readyDevice?.transport == .usb {
+                apply(.connecting)
+            }
         }
+        let mode = connectionMode
         do {
             let list = try await devices.devices()
+            // Changed while devicectl was running: the next check decides.
+            guard mode == connectionMode else { return }
             failedChecks = 0
-            // Look again: the cable may have changed while devicectl was running.
             let isAttached = updateCable()
-            apply(DeviceStatus(devices: list, isCableAttached: isAttached,
-                               attachedFor: attachedSince.map { Date.now.timeIntervalSince($0) } ?? 0))
+            availableDevices = DeviceStatus.candidates(list, mode: mode, isCableAttached: isAttached)
+                .filter { $0.isPaired && $0.isDeveloperModeEnabled }
+            let since = mode == .usb ? attachedSince : waitingSince
+            let status = DeviceStatus(devices: list, mode: mode, isCableAttached: isAttached,
+                                      waitedFor: since.map { Date.now.timeIntervalSince($0) } ?? 0,
+                                      preferredID: preferredDeviceID)
+            // Wi-Fi drops out for a moment now and then, a single miss is no disconnect.
+            if deviceStatus.readyDevice?.transport == .wifi, status.readyDevice == nil {
+                missedChecks += 1
+                if missedChecks < 2 { return }
+            }
+            missedChecks = 0
+            apply(status)
         } catch SimulatorError.toolMissing {
             apply(.toolUnavailable)
         } catch {
             // One failed check happens, two in a row are a problem.
             failedChecks += 1
-            if failedChecks >= 2 { apply(updateCable() ? .notResponding : .notConnected(reachableByWiFi: false)) }
+            if failedChecks >= 2 {
+                apply(mode == .wifi || updateCable() ? .notResponding : .notConnected(reachableByWiFi: false))
+            }
         }
     }
 
@@ -205,15 +262,39 @@ final class MapViewModel {
         return isAttached
     }
 
+    func use(_ mode: ConnectionMode) async {
+        guard mode != connectionMode else { return }
+        connectionMode = mode
+        settings.set(mode.rawValue, forKey: Self.modeKey)
+        waitingSince = .now
+        missedChecks = 0
+        await refreshDevices()
+    }
+
+    /// Several iPhones can be in the same Wi-Fi, so the choice is remembered.
+    func use(_ device: Device) async {
+        preferredDeviceID = device.id
+        settings.set(device.id, forKey: Self.deviceKey)
+        await refreshDevices()
+    }
+
     private func apply(_ status: DeviceStatus) {
         guard status != deviceStatus else { return }
         let old = deviceStatus
         deviceStatus = status
+        if status.readyDevice != nil {
+            waitingSince = nil
+        } else if waitingSince == nil {
+            waitingSince = .now
+        }
         // The new status explains itself, an older error would only confuse.
         if status.readyDevice?.id != old.readyDevice?.id { error = nil }
-        if let lost = old.readyDevice, status.readyDevice?.id != lost.id, places.active?.deviceID == lost.id {
+        // Moving between cable and Wi-Fi is an interruption too.
+        if let lost = old.readyDevice, places.active?.deviceID == lost.id,
+           status.readyDevice?.id != lost.id || status.readyDevice?.transport != lost.transport {
             places.active?.isUnconfirmed = true
         }
+        if let lost = old.readyDevice, status.readyDevice?.id != lost.id { pauseTrip() }
         if status.readyDevice?.id != old.readyDevice?.id, old != .searching || status.isProblem {
             AccessibilityNotification.Announcement(status.message.title).post()
         }
@@ -226,12 +307,13 @@ final class MapViewModel {
 
     private func simulate(_ place: Place) async {
         guard !isWorking, let device = deviceStatus.readyDevice else { return }
-        await perform(.elsewhere) {
+        await perform(.set) {
             try await self.devices.set(place.coordinate, on: device.id)
             // The address may have arrived in the meantime.
             let current = self.selection?.id == place.id ? self.selection ?? place : place
             // Pulled right after the command: the iPhone may have dropped it again.
-            let isUnconfirmed = self.deviceStatus.readyDevice?.id != device.id
+            let now = self.deviceStatus.readyDevice
+            let isUnconfirmed = now?.id != device.id || now?.transport != device.transport
             self.places.active = ActiveSimulation(place: current, deviceID: device.id, isUnconfirmed: isUnconfirmed)
             self.places.addToHistory(current)
         }
@@ -239,17 +321,23 @@ final class MapViewModel {
 
     func resetLocation() async {
         guard canReset, let device = deviceStatus.readyDevice else { return }
-        await perform(.here) {
+        // No position may follow after the reset.
+        pauseTrip()
+        await perform(.reset) {
             try await self.devices.clear(on: device.id)
+            self.trip = nil
             // Another iPhone keeps its simulation.
             if self.places.active?.deviceID == device.id { self.places.active = nil }
+            self.wasJustReset = true
+            AccessibilityNotification.Announcement("Zurückgesetzt, dein iPhone nutzt den echten Standort").post()
         }
     }
 
-    private func perform(_ side: SwitchSide, _ action: () async throws -> Void) async {
-        pendingSide = side
+    func perform(_ command: LocationCommand, _ action: () async throws -> Void) async {
+        pendingCommand = command
+        wasJustReset = false
         error = nil
-        defer { pendingSide = nil }
+        defer { pendingCommand = nil }
         do {
             try await action()
         } catch {

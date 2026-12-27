@@ -22,14 +22,15 @@ struct MapCanvas: View {
                 // Apple's muted style is still green. A gray layer below the labels takes the color out.
                 MapPolygon(Self.world).foregroundStyle(.mapWash.opacity(colorScheme == .dark ? 0.72 : 0.55)).mapOverlayLevel(level: .aboveRoads)
                 if let here = model.macLocation.coordinate {
-                    if let target = model.arcTarget, Arc.distance(from: here, to: target.coordinate) > 50 {
+                    if model.trip == nil, let target = model.arcTarget, Arc.distance(from: here, to: target.coordinate) > 50 {
                         arc(from: here, to: target.coordinate)
                     }
                     Annotation("Hier bist du wirklich", coordinate: here.clLocation) {
                         Circle().fill(.inkSecondary).stroke(.surface, lineWidth: 4).frame(width: 18, height: 18)
                     }
                 }
-                if let active = model.places.active, !active.isUnconfirmed {
+                if let trip = model.trip { tripContent(trip) }
+                if let active = model.places.active, !active.isUnconfirmed, !model.isTripUnderway {
                     Annotation(active.place.name, coordinate: active.place.coordinate.clLocation) {
                         Circle().fill(.simulated).stroke(.surface, lineWidth: 4).frame(width: 30, height: 30)
                             .background(Circle().fill(.simulated.opacity(0.25)).frame(width: 66, height: 66))
@@ -66,6 +67,33 @@ struct MapCanvas: View {
                 if let problem { model.error = problem }
             }
             .accessibilityLabel("Karte")
+        }
+    }
+
+    @MapContentBuilder
+    private func tripContent(_ trip: Trip) -> some MapContent {
+        if let path = trip.drive?.path ?? trip.path {
+            MapPolyline(coordinates: path.coordinates.map(\.clLocation))
+                .stroke(.ink, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                .mapOverlayLevel(level: .aboveLabels)
+        }
+        ForEach(Array(trip.stops.enumerated()), id: \.element.id) { index, stop in
+            Annotation(stop.place.name, coordinate: stop.place.coordinate.clLocation) {
+                Text("\(index + 1)")
+                    .font(.callout.weight(.bold))
+                    .foregroundStyle(.surface)
+                    .frame(width: 26, height: 26)
+                    .background(.ink, in: .circle)
+                    .overlay(Circle().strokeBorder(.surface, lineWidth: 2))
+                    .accessibilityLabel("Zwischenstopp \(index + 1): \(stop.place.name)")
+            }
+        }
+        if model.isTripUnderway {
+            Annotation("", coordinate: trip.position.clLocation) {
+                Circle().fill(.simulated).stroke(.surface, lineWidth: 4).frame(width: 30, height: 30)
+                    .background(Circle().fill(.simulated.opacity(0.25)).frame(width: 66, height: 66))
+                    .accessibilityLabel("Dein iPhone, unterwegs nach \(trip.destination.name)")
+            }
         }
     }
 

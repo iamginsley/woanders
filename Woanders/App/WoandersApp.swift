@@ -19,7 +19,7 @@ struct WoandersApp: App {
         // Unit tests run inside the app: keep them away from real data and devices.
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
             return MapViewModel(devices: DemoDeviceService(), cable: DemoCable(isAttached: false),
-                                places: PlaceRepository(fileURL: nil))
+                                places: PlaceRepository(fileURL: nil), settings: Demo.freshSettings())
         }
         #endif
         return MapViewModel(devices: DevicectlService(), cable: USBCableMonitor(),
@@ -39,15 +39,28 @@ struct LocationCommands: Commands {
             Button("Standort setzen") { Task { await model.setLocation() } }
                 .keyboardShortcut(.return)
                 .disabled(!model.canSetLocation)
-            Button("Echter Standort") { Task { await model.resetLocation() } }
+            Button("Auf echten Standort zurücksetzen") { Task { await model.resetLocation() } }
                 .keyboardShortcut("r")
                 .disabled(!model.canReset)
+            Divider()
+            Button("Fahrt planen …") { model.planTrip() }.disabled(!model.canPlanTrip)
+            Button("Fahrt starten") { Task { await model.startTrip() } }.disabled(!model.canStartTrip)
+            Button("Fahrt pausieren oder fortsetzen") {
+                if model.trip?.phase == .paused { model.resumeTrip() } else { model.pauseTrip() }
+            }
+            .keyboardShortcut("p", modifiers: [.command, .option])
+            .disabled(model.trip?.phase != .driving && !model.canResumeTrip)
+            Button("Fahrt beenden") { Task { await model.endTrip() } }.disabled(!model.isTripUnderway)
             Divider()
             Button(isFavorite ? "Aus Favoriten entfernen" : "Zu Favoriten hinzufügen") {
                 if let place = model.selection { model.places.toggleFavorite(place) }
             }
             .keyboardShortcut("d")
             .disabled(model.selection == nil)
+            Picker("Verbindung", selection: Binding(
+                get: { model.connectionMode }, set: { mode in Task { await model.use(mode) } })) {
+                ForEach(ConnectionMode.allCases, id: \.self) { Text($0.title) }
+            }
             Button("Diesen Mac auf der Karte zeigen") { model.showActualLocation() }
                 .keyboardShortcut("l")
             Divider()
