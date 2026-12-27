@@ -1,0 +1,85 @@
+/* Woanders website. Same graphite, white and orange as the app; orange only marks the simulated place. */
+
+:root {
+  color-scheme: dark;
+  --bg: #17181b;
+  --surface: #2a2c31;
+  --control: #3a3d44;
+  --line: rgba(255, 255, 255, 0.1);
+  --ink: #f4f4f6;
+  --ink-2: #b3b7bf;        /* 8.8:1 on --bg, 6.9:1 on --surface */
+  --simulated: #ff9f0a;
+  --max: 1040px;
+  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-size: 17px; line-height: 1.5; }
+a { color: var(--ink); text-underline-offset: 3px; }
+a:focus-visible, summary:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
+img { display: block; max-width: 100%; height: auto; }
+h1, h2 { font-family: ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; letter-spacing: -0.02em; line-height: 1.08; }
+h2 { font-size: clamp(28px, 4vw, 38px); margin: 0 0 12px; }
+h3 { font-size: 18px; margin: 0 0 4px; }
+.wrap { width: min(var(--max), 100% - 40px); margin-inline: auto; }
+
+.nav { border-bottom: 1px solid var(--line); }
+.nav .wrap { display: flex; align-items: center; justify-content: space-between; min-height: 64px; }
+.brand { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; text-decoration: none; }
+.brand img { width: 30px; height: 30px; }
+
+.button {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px;
+  border-radius: 14px; background: var(--ink); color: #1b1d21; font-weight: 600; text-decoration: none;
+}
+.button:hover { background: #fff; }
+.button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 14px; }
+.button.small { min-height: 44px; padding: 0 18px; font-size: 15px; }
+.button.quiet { background: var(--control); color: var(--ink); }
+.button.disabled { background: var(--control); color: var(--ink-2); }
+
+.hero { padding: 72px 0 0; }
+.hero h1 { font-size: clamp(42px, 7vw, 72px); margin: 0 0 16px; }
+.lead { font-size: 20px; color: var(--ink-2); max-width: 600px; margin: 0 0 28px; }
+.cta { display: flex; gap: 12px; flex-wrap: wrap; }
+.note { color: var(--ink-2); font-size: 15px; margin: 16px 0 0; }
+.shot { margin: 48px 0 0; }
+.shot img { width: 100%; border-radius: 16px; box-shadow: 0 0 0 1px var(--line), 0 30px 80px rgba(0, 0, 0, 0.45); }
+.shot figcaption { color: var(--ink-2); font-size: 15px; margin-top: 14px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--simulated); margin-right: 6px; }
+
+section { padding: 88px 0 0; }
+.intro { color: var(--ink-2); max-width: 600px; margin: 0; }
+.features { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 48px; margin: 36px 0 0; }
+.features p { margin: 0; color: var(--ink-2); }
+.needs { background: var(--surface); border-radius: 24px; padding: 36px; }
+.needs ul, .needs ol { margin: 16px 0 0; padding-left: 1.3em; color: var(--ink-2); display: grid; gap: 8px; }
+.needs b { color: var(--ink); }
+details { border-top: 1px solid var(--line); }
+details:last-of-type { border-bottom: 1px solid var(--line); }
+summary { cursor: pointer; padding: 18px 0; font-weight: 600; }
+details p { margin: 0 0 20px; color: var(--ink-2); max-width: 680px; }
+
+footer { border-top: 1px solid var(--line); margin-top: 88px; padding: 20px 0 32px; color: var(--ink-2); font-size: 15px; }
+footer .wrap { display: flex; justify-content: space-between; align-items: center; gap: 8px 24px; flex-wrap: wrap; }
+footer a { color: var(--ink-2); display: inline-flex; align-items: center; min-height: 44px; margin-right: 20px; }
+
+.legal { max-width: 720px; padding-top: 56px; }
+.legal h1, .download h1 { font-size: 42px; margin: 0 0 8px; }
+.legal h2 { font-size: 22px; margin: 36px 0 8px; }
+.legal p, .legal li { color: var(--ink-2); }
+
+.download { max-width: 640px; padding-top: 64px; }
+.download .icon { width: 112px; height: 112px; margin: 0 0 20px -8px; }
+.download .needs, .download .notes { margin-top: 40px; }
+.download h2 { font-size: 24px; }
+.meta { color: var(--ink-2); margin: 0 0 24px; font-variant-numeric: tabular-nums; }
+.notes p, .notes li { color: var(--ink-2); }
+[hidden] { display: none; }
+
+@media (max-width: 720px) {
+  .hero { padding-top: 48px; }
+  .features { grid-template-columns: 1fr; }
+  .needs { padding: 24px; }
+}

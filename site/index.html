@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Woanders</title>
+  <meta name="description" content="Woanders ändert vom Mac aus den Standort deines iPhones: per Adresse, Klick auf die Karte oder als simulierte Fahrt.">
+  <meta property="og:title" content="Woanders">
+  <meta property="og:description" content="Ändert vom Mac aus den Standort deines iPhones.">
+  <meta property="og:image" content="https://iamginsley.github.io/woanders/assets/icon-512.png">
+  <meta name="theme-color" content="#17181b">
+  <link rel="icon" href="assets/icon-64.png">
+  <link rel="apple-touch-icon" href="assets/icon-180.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="nav" aria-label="Hauptnavigation">
+    <div class="wrap">
+      <a class="brand" href="index.html"><img src="assets/icon-64.png" alt=""> Woanders</a>
+      <a class="button small" href="download.html">Laden</a>
+    </div>
+  </nav>
+
+  <main>
+    <header class="hero">
+      <div class="wrap">
+        <h1>Dein iPhone, woanders.</h1>
+        <p class="lead">Woanders ändert vom Mac aus den Standort deines iPhones. Such eine Adresse oder klick auf die Karte, dann auf „Setzen“.</p>
+        <div class="cta">
+          <a class="button" href="download.html">Für Mac laden</a>
+          <a class="button quiet" href="#voraussetzungen">Voraussetzungen</a>
+        </div>
+        <p class="note">Kostenlos. Braucht macOS 26 und Xcode 27.</p>
+        <figure class="shot">
+          <img src="assets/map.png" width="1280" height="800" alt="Woanders zeigt eine Karte von Kitzbühel. Ein orangefarbener Punkt markiert den gesetzten Ort Hinterstadt, ein gepunkteter Bogen führt zum echten Standort, 1,4 Kilometer entfernt. Unten stehen die Knöpfe Zurücksetzen und Gesetzt.">
+          <figcaption><span class="dot" aria-hidden="true"></span>Orange ist der gesetzte Ort, der Bogen zeigt den Abstand zum echten.</figcaption>
+        </figure>
+      </div>
+    </header>
+
+    <section id="funktionen">
+      <div class="wrap">
+        <h2>Setzen, fahren, zurücksetzen</h2>
+        <div class="features">
+          <div><h3>Adresse oder Klick</h3><p>Die Suche macht beim Tippen Vorschläge. Oft genutzte Orte speicherst du als Favoriten.</p></div>
+          <div><h3>USB oder WLAN</h3><p>Per Kabel oder kabellos im selben Netz. Du wählst, worüber der Mac das iPhone erreicht.</p></div>
+          <div><h3>Zurück zum echten Standort</h3><p>Mit einem Klick, nach einer bestimmten Zeit oder zu einer Uhrzeit.</p></div>
+          <div><h3>In der Menüleiste</h3><p>Das Symbol zeigt, ob gerade simuliert wird. Favoriten setzen und zurücksetzen geht auch dort.</p></div>
+        </div>
+        <figure class="shot">
+          <img src="assets/trip.png" width="1280" height="800" loading="lazy" alt="Fahrt planen: Strecke von Hinterstadt über den Schwarzsee zur Hahnenkammbahn, 6,7 Kilometer, 18 Minuten, mit Auswahl Auto, Rad oder Zu Fuß und 30 km/h.">
+          <figcaption>Fahrten folgen echten Straßen, mit Zwischenstopps. Tempo und Pause änderst du unterwegs.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="voraussetzungen">
+      <div class="wrap">
+        <div class="needs">
+          <h2>Das brauchst du</h2>
+          <p class="intro">Woanders nutzt Apples Entwicklerwerkzeuge. Die Einrichtung ist einmalig, Xcode ist aber ein großer Download.</p>
+          <ul>
+            <li><b>macOS 26</b> oder neuer, Apple Silicon oder Intel</li>
+            <li><b>Xcode 27</b> oder neuer, kostenlos im App Store, einmal geöffnet</li>
+            <li><b>Ein iPhone</b>, einmal per Kabel mit dem Mac verbunden und mit „Vertrauen“ bestätigt</li>
+            <li><b>Entwicklermodus</b> am iPhone: Einstellungen › Datenschutz &amp; Sicherheit › Entwicklermodus</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <h2>Gut zu wissen</h2>
+        <details><summary>Was sieht das iPhone?</summary><p>Der gesetzte Ort gilt für das ganze iPhone, also auch für Karten, Wetter und „Wo ist?“. Navigation und Notrufe können dadurch einen falschen Standort bekommen. Setz ihn zurück, wenn du ihn nicht mehr brauchst.</p></details>
+        <details><summary>Bleibt der Standort, wenn ich das iPhone trenne?</summary><p>Darauf ist kein Verlass. Lass Mac und iPhone verbunden, solange der Ort gelten soll. Bei Fahrten und beim Timer muss der Mac wach und aufgeklappt bleiben.</p></details>
+        <details><summary>Der echte Standort kommt nicht zurück</summary><p>iOS meldet den letzten Ort manchmal noch kurz weiter. Bleibt es dabei, hilft ein Neustart des iPhones.</p></details>
+        <details><summary>Warum nicht im App Store?</summary><p>Woanders startet Apples Entwicklerwerkzeuge, das dürfen Apps aus dem App Store nicht. Die App ist mit einer Developer ID signiert und von Apple notarisiert.</p></details>
+        <details><summary>Wofür ist die App gedacht?</summary><p>Für dein eigenes iPhone. Manche Apps und Spiele verbieten einen geänderten Standort in ihren Bedingungen.</p></details>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>© 2026 Dominik Gintsberger</span>
+      <span><a href="datenschutz.html">Datenschutz</a><a href="impressum.html">Impressum</a><a href="mailto:dominik.gintsberger@outlook.de">Kontakt</a></span>
+    </div>
+  </footer>
+</body>
+</html>
