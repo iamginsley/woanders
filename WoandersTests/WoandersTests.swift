@@ -138,6 +138,20 @@ private final class FakeDevices: DeviceService, @unchecked Sendable {
         #expect(!model.wasJustReset && model.error != nil)
     }
 
+    @Test func resetLeavesTheRealPlaceBehind() async {
+        let devices = FakeDevices()
+        let model = MapViewModel(devices: devices, cable: DemoCable(isAttached: true),
+                                 places: PlaceRepository(fileURL: nil), settings: Demo.freshSettings())
+        model.settleTime = .zero
+        let here = Coordinate(latitude: 47.5, longitude: 12.4)!
+        model.macLocation.simulate(here)
+        await model.refreshDevices()
+        model.select(place("A", 47, 12))
+        await model.setLocation()
+        await model.resetLocation()
+        #expect(devices.sent.last == here && devices.clears == 1 && model.places.active == nil)
+    }
+
     @Test func pullingTheCableShowsAtOnceAndUnconfirmsTheSimulation() async {
         let devices = FakeDevices(), cable = DemoCable(isAttached: true)
         let model = MapViewModel(devices: devices, cable: cable, places: PlaceRepository(fileURL: nil),

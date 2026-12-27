@@ -68,7 +68,7 @@ struct ControlPanel: View {
     }
 
     private var caption: String {
-        if model.wasJustReset { return "Zurückgesetzt. Dein iPhone nutzt wieder den echten Standort" }
+        if model.wasJustReset { return "Zurückgesetzt. Hängt das iPhone noch am alten Ort, starte es neu" }
         return switch model.panelState {
         case .nothingSelected: "Such oben einen Ort oder klick auf die Karte"
         case .selected: "Ausgewählt, noch nicht aktiv"

@@ -47,6 +47,10 @@ Ob ein iPhone verbunden ist, prüft die App über das USB-Register des Systems (
 
 USB oder WLAN, umschaltbar über die Anzeige oben rechts oder im Menü „Standort“. Für WLAN müssen Mac und iPhone im selben Netz sein und einmal per Kabel verbunden gewesen sein. Steckt das Kabel, nutzt der Mac immer USB.
 
+## Zurücksetzen
+
+`clear` beendet die Simulation, iOS meldet den letzten simulierten Ort aber manchmal weiter, bis es sich selbst neu ortet. Deshalb schickt die App vorher den echten Standort des Macs (falls freigegeben). Hängt das iPhone trotzdem, hilft ein Neustart.
+
 ## Fahrten
 
 Strecken kommen von Apple Karten (Auto, Rad, zu Fuß), Zwischenstopps haben eine einstellbare Aufenthaltsdauer. Die App schickt jede Sekunde eine Position (`Drive` in `WoandersCore` rechnet, `MapViewModel+Trip` sendet), deshalb wirken Pause und Tempo sofort. Der Mac muss dafür laufen und bleibt während der Fahrt wach. Reißt die Verbindung ab, hält die Fahrt an und lässt sich fortsetzen.

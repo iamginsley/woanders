@@ -17,6 +17,9 @@ final class MacLocationService: NSObject, CLLocationManagerDelegate {
 
     /// Uses a permission given earlier, never asks.
     func resume() {
+        #if DEBUG
+        if isSimulated { return }
+        #endif
         if manager.authorizationStatus == .authorizedAlways { manager.requestLocation() }
     }
 
@@ -31,7 +34,12 @@ final class MacLocationService: NSObject, CLLocationManagerDelegate {
     }
 
     #if DEBUG
-    func simulate(_ coordinate: Coordinate) { self.coordinate = coordinate }
+    @ObservationIgnored private var isSimulated = false
+
+    func simulate(_ coordinate: Coordinate) {
+        self.coordinate = coordinate
+        isSimulated = true
+    }
     #endif
 
     private static let denied = UserMessage(

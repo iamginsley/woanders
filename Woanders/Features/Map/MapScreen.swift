@@ -16,6 +16,10 @@ struct MapScreen: View {
             .ignoresSafeArea()
             .foregroundStyle(.ink)
             .tint(.ink)
+            .onChange(of: model.pendingCommand) { _, command in
+                // A MacBook moves too, and a reset needs the current place.
+                if command != nil { model.macLocation.resume() }
+            }
             .task {
                 model.macLocation.resume()
                 await model.watchDevices()

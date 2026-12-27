@@ -57,6 +57,8 @@ final class MapViewModel {
     @ObservationIgnored var lastSent: Coordinate?
     @ObservationIgnored var failedPositions = 0
     @ObservationIgnored var positionsSinceRecord = 0
+    /// How long the iPhone gets to take over the real place before the simulation ends.
+    @ObservationIgnored var settleTime = Duration.seconds(2)
     /// Tests move trips themselves.
     @ObservationIgnored var sendsPositionsByClock = true
 
@@ -324,6 +326,13 @@ final class MapViewModel {
         // No position may follow after the reset.
         pauseTrip()
         await perform(.reset) {
+            // iOS may keep reporting the last simulated place until its next own fix. So the last
+            // place it gets is the real one: the Mac is close to an iPhone on its cable or Wi-Fi.
+            if let here = self.macLocation.coordinate {
+                try await self.devices.set(here, on: device.id)
+                self.places.active?.isUnconfirmed = true
+                try? await Task.sleep(for: self.settleTime)
+            }
             try await self.devices.clear(on: device.id)
             self.trip = nil
             // Another iPhone keeps its simulation.
