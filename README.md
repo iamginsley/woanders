@@ -55,6 +55,14 @@ USB oder WLAN, umschaltbar über die Anzeige oben rechts oder im Menü „Stando
 
 Strecken kommen von Apple Karten (Auto, Rad, zu Fuß), Zwischenstopps haben eine einstellbare Aufenthaltsdauer. Die App schickt jede Sekunde eine Position (`Drive` in `WoandersCore` rechnet, `MapViewModel+Trip` sendet), deshalb wirken Pause und Tempo sofort. Der Mac muss dafür laufen und bleibt während der Fahrt wach. Reißt die Verbindung ab, hält die Fahrt an und lässt sich fortsetzen.
 
+## Automatik und Menüleiste
+
+- Das Symbol in der Menüleiste ist ausgefüllt, solange simuliert wird. Schließt man das Fenster, läuft die App dort weiter.
+- Der Timer setzt nach einer Zeit oder um eine Uhrzeit zurück. Er übersteht einen Neustart der App und wird nachgeholt, wenn das iPhone gerade nicht erreichbar ist. Der Mac bleibt bis dahin wach.
+- Beim Beenden fragt die App nach, wenn das iPhone noch woanders steht (nicht beim Abmelden oder Neustarten).
+- Nach einer Unterbrechung bis zu 10 Minuten geht eine Fahrt von selbst weiter.
+- Mitteilungen: Ankunft, Verbindung länger als 20 Sekunden weg, automatisch zurückgesetzt.
+
 ## Design
 
 Eigener Stil statt Apples Kartenoptik: fast graue Karte, deckende Flächen in Weiß und Graphit, große gerundete Ortsnamen. Orange heißt immer und nur „simuliert“. Kern ist das Bedienfeld mit „Setzen“ und dem roten „Zurücksetzen“, ein gepunkteter Bogen zeigt den Abstand zum echten Ort. Das App-Icon (`Woanders/Resources/AppIcon.icon`, bearbeitbar mit Icon Composer) zeigt denselben Bogen. Farben liegen im Asset-Katalog, Bausteine in `Woanders/Design/Theme.swift`.

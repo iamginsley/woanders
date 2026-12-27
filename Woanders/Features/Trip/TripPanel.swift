@@ -157,6 +157,7 @@ struct TripProgress: View {
                 }
                 SpeedControl(trip: trip)
                 Spacer()
+                AutoResetControl(model: model)
                 Button("iPhone zeigen") { model.showTrip() }.buttonStyle(ChipButtonStyle())
                 Button("Fahrt beenden") { Task { await model.endTrip() } }
                     .buttonStyle(ChipButtonStyle())
@@ -167,6 +168,7 @@ struct TripProgress: View {
 
     private var caption: String {
         if trip.phase == .paused {
+            if trip.interruption != nil { return "Kurz unterbrochen, fährt von selbst weiter nach" }
             return model.deviceStatus.readyDevice == nil ? "Angehalten, Verbindung unterbrochen" : "Pause auf dem Weg nach"
         }
         if let waiting = trip.drive?.waiting, trip.currentStop != nil {

@@ -2,7 +2,8 @@ import SwiftUI
 
 @main
 struct WoandersApp: App {
-    @State private var model = Self.makeModel()
+    @NSApplicationDelegateAdaptor private var delegate: AppDelegate
+    private var model: MapViewModel { delegate.model }
 
     var body: some Scene {
         Window("Woanders", id: "map") {
@@ -11,9 +12,14 @@ struct WoandersApp: App {
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1280, height: 800)
         .commands { LocationCommands(model: model) }
+        MenuBarExtra {
+            MenuBarMenu(model: model)
+        } label: {
+            MenuBarIcon(model: model)
+        }
     }
 
-    private static func makeModel() -> MapViewModel {
+    static func makeModel() -> MapViewModel {
         #if DEBUG
         if Demo.isEnabled { return Demo.viewModel() }
         // Unit tests run inside the app: keep them away from real data and devices.
@@ -23,7 +29,8 @@ struct WoandersApp: App {
         }
         #endif
         return MapViewModel(devices: DevicectlService(), cable: USBCableMonitor(),
-                            places: PlaceRepository(fileURL: PlaceRepository.defaultURL, isNewSession: true))
+                            places: PlaceRepository(fileURL: PlaceRepository.defaultURL, isNewSession: true),
+                            notifications: MacNotificationService())
     }
 }
 

@@ -84,6 +84,7 @@ extension MapViewModel {
 
     func startTrip() async {
         guard canStartTrip, let trip, let device = deviceStatus.readyDevice else { return }
+        notifications.prepare()
         await perform(.set) {
             try await self.devices.set(trip.start.coordinate, on: device.id)
             guard self.trip === trip else { return }
@@ -95,18 +96,25 @@ extension MapViewModel {
         }
     }
 
-    func pauseTrip() {
-        guard trip?.phase == .driving else { return }
+    /// An interruption lets the trip go on by itself, after `retryDelay` seconds at the earliest.
+    func pauseTrip(isInterruption: Bool = false, retryDelay: TimeInterval = 0) {
+        guard let trip, trip.phase == .driving else { return }
         driveTask?.cancel()
-        trip?.pause()
+        trip.pause()
+        trip.interruption = isInterruption
+            ? .init(since: trip.interruption?.since ?? .now, retryDate: .now.addingTimeInterval(retryDelay)) : nil
         recordPosition()
     }
 
-    func resumeTrip() {
+    func resumeTrip(isAutomatic: Bool = false) {
         guard canResumeTrip else { return }
-        error = nil
         lastSent = nil
-        failedPositions = 0
+        // On its own, one more failure is enough to pause again, and the error stays until it works.
+        failedPositions = isAutomatic ? 2 : 0
+        if !isAutomatic {
+            error = nil
+            trip?.interruption = nil
+        }
         trip?.resume()
         runClock()
     }
@@ -150,19 +158,20 @@ extension MapViewModel {
 
     func moveTrip(by seconds: TimeInterval) async {
         guard let trip, trip.phase == .driving else { return }
-        guard let device = deviceStatus.readyDevice else { return pauseTrip() }
+        guard let device = deviceStatus.readyDevice else { return pauseTrip(isInterruption: true) }
         trip.advance(by: seconds)
         let position = trip.position
         if position != lastSent || places.active?.isUnconfirmed == true {
             do {
                 try await devices.set(position, on: device.id)
+                if failedPositions > 0, self.trip === trip { error = nil }
                 failedPositions = 0
             } catch {
                 guard self.trip === trip, trip.phase == .driving else { return }
                 failedPositions += 1
                 // A single position may get lost, the next one follows in a second.
                 if failedPositions >= 3 {
-                    pauseTrip()
+                    pauseTrip(isInterruption: true, retryDelay: 10)
                     places.active?.isUnconfirmed = true
                     self.error = UserMessage(error)
                 }
@@ -171,6 +180,7 @@ extension MapViewModel {
             // Paused, ended or reset while the command was running.
             guard self.trip === trip, trip.phase == .driving else { return }
             lastSent = position
+            trip.interruption = nil
             positionsSinceRecord += 1
             if positionsSinceRecord >= 15 || places.active?.isUnconfirmed == true { recordPosition() }
             followTrip()
@@ -195,6 +205,7 @@ extension MapViewModel {
         places.addToHistory(destination)
         select(destination)
         AccessibilityNotification.Announcement("Angekommen: \(destination.name)").post()
+        notifications.post(title: "Angekommen", body: "Dein iPhone ist jetzt in: \(destination.name)")
     }
 
     /// Moves the map along until people move it themselves.

@@ -22,6 +22,7 @@ struct PlacesBar: View {
                 }
                 .scrollIndicators(.never)
                 .scrollBounceBehavior(.basedOnSize)
+                AutoResetControl(model: model)
                 Button("Alle Orte") { showsAll.toggle() }
                     .buttonStyle(ChipButtonStyle())
                     .popover(isPresented: $showsAll, arrowEdge: .top) {

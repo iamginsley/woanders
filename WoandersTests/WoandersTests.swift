@@ -421,6 +421,154 @@ private final class FakeRoutes: RouteService, @unchecked Sendable {
     }
 }
 
+@MainActor private final class FakeNotifications: NotificationService {
+    var titles: [String] = []
+    func prepare() {}
+    func post(title: String, body: String) { titles.append(title) }
+}
+
+@MainActor struct AutomationTests {
+    private let devices = FakeDevices(), cable = DemoCable(isAttached: true), notifications = FakeNotifications()
+    private let settings = Demo.freshSettings()
+
+    /// The iPhone is at A.
+    private func activeModel() async -> MapViewModel {
+        let model = MapViewModel(devices: devices, cable: cable, places: PlaceRepository(fileURL: nil),
+                                 routes: FakeRoutes(), settings: settings, notifications: notifications)
+        model.sendsPositionsByClock = false
+        await model.refreshDevices()
+        model.select(place("A", 47, 12))
+        await model.setLocation()
+        return model
+    }
+
+    private func drive(_ model: MapViewModel) async throws -> Trip {
+        model.select(place("B", 47.01, 12))
+        model.planTrip()
+        let trip = try #require(model.trip)
+        await trip.loadRoute()
+        await model.startTrip()
+        return trip
+    }
+
+    @Test func resetsOnTimeOnce() async {
+        let model = await activeModel()
+        model.scheduleReset(at: .now.addingTimeInterval(600))
+        await model.runAutomation()
+        #expect(devices.clears == 0)
+        await model.runAutomation(now: .now.addingTimeInterval(601))
+        #expect(devices.clears == 1 && model.places.active == nil && model.resetDate == nil)
+        #expect(notifications.titles == ["Zurückgesetzt"])
+        model.scheduleReset(at: .now)
+        #expect(model.resetDate == nil)
+    }
+
+    @Test func missedResetIsCaughtUpWhenTheIPhoneIsBack() async {
+        let model = await activeModel()
+        model.scheduleReset(at: .now)
+        cable.toggle()
+        await model.refreshDevices()
+        await model.runAutomation(now: .now.addingTimeInterval(1))
+        await model.runAutomation(now: .now.addingTimeInterval(2))
+        #expect(notifications.titles == ["Zurücksetzen noch nicht möglich"] && devices.clears == 0)
+        cable.toggle()
+        await model.refreshDevices()
+        // A failure is retried after a minute, not every two seconds.
+        devices.error = SimulatorError.deviceLocked
+        await model.runAutomation(now: .now.addingTimeInterval(3))
+        devices.error = nil
+        await model.runAutomation(now: .now.addingTimeInterval(5))
+        #expect(devices.clears == 0)
+        await model.runAutomation(now: .now.addingTimeInterval(70))
+        #expect(devices.clears == 1 && model.resetDate == nil)
+    }
+
+    @Test func resetDateSurvivesARestart() async {
+        let model = await activeModel()
+        let date = Date.now.addingTimeInterval(600)
+        model.scheduleReset(at: date)
+        let next = MapViewModel(devices: devices, cable: cable, places: PlaceRepository(fileURL: nil), settings: settings)
+        #expect(abs((next.resetDate ?? .distantPast).timeIntervalSince(date)) < 1)
+        model.scheduleReset(at: nil)
+    }
+
+    @Test func pickedTimeIsAlwaysInTheFuture() throws {
+        let calendar = Calendar.current
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 27, hour: 22, minute: 30)))
+        let later = try #require(calendar.date(from: DateComponents(year: 2020, month: 1, day: 1, hour: 23, minute: 0)))
+        let earlier = try #require(calendar.date(from: DateComponents(year: 2020, month: 1, day: 1, hour: 8, minute: 0)))
+        #expect(MapViewModel.nextDate(matching: later, after: now) == now.addingTimeInterval(1_800))
+        #expect(MapViewModel.nextDate(matching: earlier, after: now) == now.addingTimeInterval(9.5 * 3_600))
+    }
+
+    @Test func tripGoesOnAfterAShortInterruption() async throws {
+        let model = await activeModel()
+        let trip = try await drive(model)
+        cable.toggle()
+        await model.refreshDevices()
+        await model.runAutomation()
+        #expect(trip.phase == .paused && notifications.titles.isEmpty)
+        await model.runAutomation(now: .now.addingTimeInterval(21))
+        await model.runAutomation(now: .now.addingTimeInterval(23))
+        #expect(notifications.titles == ["Fahrt angehalten"])
+        cable.toggle()
+        await model.refreshDevices()
+        await model.runAutomation()
+        #expect(trip.phase == .driving)
+        await model.moveTrip(by: 1)
+        #expect(trip.interruption == nil && model.places.active?.isUnconfirmed == false)
+        await model.moveTrip(by: 1_000)
+        #expect(notifications.titles.last == "Angekommen")
+    }
+
+    @Test func manualPauseAndLongInterruptionStayPaused() async throws {
+        let model = await activeModel()
+        let trip = try await drive(model)
+        model.pauseTrip()
+        await model.runAutomation(now: .now.addingTimeInterval(60))
+        #expect(trip.phase == .paused)
+        model.resumeTrip()
+        cable.toggle()
+        await model.refreshDevices()
+        await model.runAutomation(now: .now.addingTimeInterval(601))
+        cable.toggle()
+        await model.refreshDevices()
+        await model.runAutomation(now: .now.addingTimeInterval(602))
+        #expect(trip.phase == .paused && trip.interruption == nil)
+    }
+
+    @Test func failedPositionsAreRetriedAfterAWhile() async throws {
+        let model = await activeModel()
+        let trip = try await drive(model)
+        devices.error = SimulatorError.deviceLocked
+        for _ in 0..<3 { await model.moveTrip(by: 1) }
+        await model.runAutomation()
+        #expect(trip.phase == .paused && model.error != nil)
+        await model.runAutomation(now: .now.addingTimeInterval(11))
+        #expect(trip.phase == .driving && model.error != nil)
+        await model.moveTrip(by: 1)
+        #expect(trip.phase == .paused)
+        devices.error = nil
+        await model.runAutomation(now: .now.addingTimeInterval(25))
+        await model.moveTrip(by: 1)
+        #expect(trip.phase == .driving && model.error == nil && trip.interruption == nil)
+    }
+
+    @Test func menuSetsPlacesButNotDuringATrip() async throws {
+        let model = await activeModel()
+        await model.setFromMenu(place("C", 48, 13))
+        #expect(model.places.active?.place.name == "C" && model.simulationSummary == "iPhone ist in: C")
+        _ = try await drive(model)
+        await model.setFromMenu(place("D", 49, 13))
+        #expect(model.isTripUnderway && model.simulationSummary == "Unterwegs nach B")
+        await model.resetFromMenu()
+        #expect(model.simulationSummary == "Echter Standort")
+        devices.error = SimulatorError.timedOut
+        await model.setFromMenu(place("E", 50, 13))
+        #expect(notifications.titles.count == 1)
+    }
+}
+
 @Test func formatsDurations() {
     #expect(TimeInterval(40).durationLabel == "40 Sek." && TimeInterval(59.8).durationLabel == "1 Min.")
     #expect(TimeInterval(3_600).durationLabel == "1 Std." && TimeInterval(3_900).durationLabel == "1 Std. 5 Min.")

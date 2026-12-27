@@ -57,6 +57,16 @@ final class MapViewModel {
     @ObservationIgnored var lastSent: Coordinate?
     @ObservationIgnored var failedPositions = 0
     @ObservationIgnored var positionsSinceRecord = 0
+    /// When the location resets on its own. Survives a restart of the app.
+    var resetDate: Date? { didSet { settings.set(resetDate, forKey: Self.resetKey) } }
+    @ObservationIgnored var nextResetAttempt: Date?
+    @ObservationIgnored var hasReportedDelay = false
+    @ObservationIgnored var sleepPrevention: (any NSObjectProtocol)?
+    /// Set when the connection breaks during a simulation, until it is back or reported.
+    @ObservationIgnored var lostSince: Date?
+    @ObservationIgnored let notifications: any NotificationService
+    @ObservationIgnored private var lastLocationRequest = Date.distantPast
+
     /// How long the iPhone gets to take over the real place before the simulation ends.
     @ObservationIgnored var settleTime = Duration.seconds(2)
     /// Tests move trips themselves.
@@ -71,10 +81,13 @@ final class MapViewModel {
     @ObservationIgnored private var missedChecks = 0
     @ObservationIgnored private var preferredDeviceID: String?
     @ObservationIgnored private let settings: UserDefaults
-    private static let modeKey = "connectionMode", deviceKey = "preferredDevice"
+    private static let modeKey = "connectionMode", deviceKey = "preferredDevice", resetKey = "resetDate"
 
     init(devices: any DeviceService, cable: any CableMonitor, places: PlaceRepository,
-         routes: any RouteService = AppleRouteService(), settings: UserDefaults = .standard) {
+         routes: any RouteService = AppleRouteService(), settings: UserDefaults = .standard,
+         notifications: any NotificationService = SilentNotificationService()) {
+        self.notifications = notifications
+        resetDate = settings.object(forKey: Self.resetKey) as? Date
         self.routes = routes
         self.settings = settings
         connectionMode = settings.string(forKey: Self.modeKey).flatMap(ConnectionMode.init) ?? .usb
@@ -211,8 +224,15 @@ final class MapViewModel {
     }
 
     private func poll() async {
+        macLocation.resume()
         while !Task.isCancelled {
             await refreshDevices()
+            await runAutomation()
+            // A MacBook moves too, and a reset needs the current place.
+            if places.active != nil, Date.now.timeIntervalSince(lastLocationRequest) > 300 {
+                lastLocationRequest = .now
+                macLocation.resume()
+            }
             try? await Task.sleep(for: .seconds(2))
         }
     }
@@ -296,7 +316,11 @@ final class MapViewModel {
            status.readyDevice?.id != lost.id || status.readyDevice?.transport != lost.transport {
             places.active?.isUnconfirmed = true
         }
-        if let lost = old.readyDevice, status.readyDevice?.id != lost.id { pauseTrip() }
+        if let lost = old.readyDevice, status.readyDevice?.id != lost.id {
+            if places.active?.deviceID == lost.id { lostSince = .now }
+            pauseTrip(isInterruption: true)
+        }
+        if status.readyDevice != nil { lostSince = nil }
         if status.readyDevice?.id != old.readyDevice?.id, old != .searching || status.isProblem {
             AccessibilityNotification.Announcement(status.message.title).post()
         }
@@ -336,7 +360,10 @@ final class MapViewModel {
             try await self.devices.clear(on: device.id)
             self.trip = nil
             // Another iPhone keeps its simulation.
-            if self.places.active?.deviceID == device.id { self.places.active = nil }
+            if self.places.active?.deviceID == device.id {
+                self.places.active = nil
+                self.scheduleReset(at: nil)
+            }
             self.wasJustReset = true
             AccessibilityNotification.Announcement("Zurückgesetzt, dein iPhone nutzt den echten Standort").post()
         }

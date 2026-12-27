@@ -30,6 +30,14 @@ final class Trip {
     private(set) var phase = Phase.planning
     private(set) var drive: Drive?
 
+    /// The trip paused because the iPhone was out of reach. Stays until a position arrives again.
+    struct Interruption: Equatable {
+        let since: Date
+        var retryDate: Date
+    }
+
+    var interruption: Interruption?
+
     @ObservationIgnored private let routes: any RouteService
     @ObservationIgnored private var knownLegs: [LegKey: RouteLeg] = [:]
     @ObservationIgnored private var hasOwnSpeed = false
